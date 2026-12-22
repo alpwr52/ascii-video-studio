@@ -26,6 +26,24 @@ jobs:
       - name: Install dependencies
         shell: pwsh
         run: if (Test-Path package-lock.json) { npm ci } else { npm install }
+      - name: Generate icon.ico from PNG
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path src-tauri/icons | Out-Null
+          Add-Type -AssemblyName System.Drawing
+          $img = [System.Drawing.Image]::FromFile("ascii-simge.png")
+          $bmp = New-Object System.Drawing.Bitmap($img, 256, 256)
+          $ms = New-Object System.IO.MemoryStream
+          $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+          $pngBytes = $ms.ToArray()
+          $fs = [System.IO.File]::Open("src-tauri/icons/icon.ico", [System.IO.FileMode]::Create)
+          $bw = New-Object System.IO.BinaryWriter($fs)
+          $bw.Write([UInt16]0); $bw.Write([UInt16]1); $bw.Write([UInt16]1)
+          $bw.Write([Byte]0); $bw.Write([Byte]0); $bw.Write([Byte]0); $bw.Write([Byte]0)
+          $bw.Write([UInt16]1); $bw.Write([UInt16]32)
+          $bw.Write([UInt32]$pngBytes.Length); $bw.Write([UInt32]22)
+          $bw.Write($pngBytes)
+          $bw.Close(); $fs.Close()
       - name: Build Tauri EXE
         shell: pwsh
         run: npx tauri build
@@ -53,7 +71,7 @@ jobs:
           java-version: "17"
       - uses: android-actions/setup-android@v3
         with:
-              packages: "platform-tools platforms;android-34 build-tools;34.0.0" 
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
       - name: Install dependencies & prepare Android
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
@@ -61,6 +79,31 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+      - name: Apply icon to Android APK
+        run: |
+          python3 -c '
+          from PIL import Image
+          import os
+          src = Image.open("ascii-simge.png").convert("RGBA")
+          w, h = src.size
+          side = min(w, h)
+          src = src.crop(((w - side)//2, (h - side)//2, (w + side)//2, (h + side)//2))
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, size in sizes.items():
+              out_dir = os.path.join("android/app/src/main/res", folder)
+              os.makedirs(out_dir, exist_ok=True)
+              resized = src.resize((size, size), Image.Resampling.LANCZOS)
+              for name in ("ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"):
+                  path = os.path.join(out_dir, name)
+                  if os.path.exists(os.path.dirname(path)):
+                      resized.save(path, format="PNG")
+          '
       - name: Build Debug APK
         run: |
           chmod +x android/gradlew
