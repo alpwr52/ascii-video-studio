@@ -177,6 +177,9 @@ jobs:
     needs: [build-exe, build-apk]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -185,8 +188,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
         run: |
-          gh release create "$TAG_NAME" \
-            artifacts/windows-exe/* \
-            artifacts/android-apk/* \
-            --generate-notes \
-            --title "ASCII Video Studio $TAG_NAME"
+          set -e
+          FILES=()
+          for f in artifacts/windows-exe/* artifacts/android-apk/*; do
+            [ -e "$f" ] && FILES+=("$f")
+          done
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "${FILES[@]}" --clobber
+          else
+            gh release create "$TAG_NAME" "${FILES[@]}" \
+              --target "${{ github.sha }}" \
+              --generate-notes \
+              --title "ASCII Video Studio $TAG_NAME"
+          fi
