@@ -25,7 +25,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Install dependencies
         shell: pwsh
-        run: npm ci
+        run: if (Test-Path package-lock.json) { npm ci } else { npm install }
       - name: Build Tauri EXE
         shell: pwsh
         run: npx tauri build
@@ -54,7 +54,7 @@ jobs:
       - uses: android-actions/setup-android@v3
       - name: Install dependencies & prepare Android
         run: |
-          npm ci
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
           if [ ! -d "android" ]; then
             npx cap add android
           fi
