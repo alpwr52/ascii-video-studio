@@ -26,33 +26,78 @@ jobs:
       - name: Install dependencies
         shell: pwsh
         run: if (Test-Path package-lock.json) { npm ci } else { npm install }
-      - name: Generate icon.ico from PNG
+      - name: Generate valid icon.ico from PNG
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path src-tauri/icons | Out-Null
           Add-Type -AssemblyName System.Drawing
-          $img = [System.Drawing.Image]::FromFile("ascii-simge.png")
-          $bmp = New-Object System.Drawing.Bitmap($img, 256, 256)
-          $ms = New-Object System.IO.MemoryStream
-          $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
-          $pngBytes = $ms.ToArray()
+          $src = [System.Drawing.Image]::FromFile("ascii-simge.png")
+
+          # Kareye ortalayarak kırp (siyah arka planı korur)
+          $side = [Math]::Min($src.Width, $src.Height)
+          $cropRect = New-Object System.Drawing.Rectangle(
+            [int](($src.Width - $side) / 2),
+            [int](($src.Height - $side) / 2),
+            [int]$side,
+            [int]$side
+          )
+          $square = New-Object System.Drawing.Bitmap($side, $side)
+          $gSq = [System.Drawing.Graphics]::FromImage($square)
+          $gSq.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+          $gSq.DrawImage($src, (New-Object System.Drawing.Rectangle(0, 0, $side, $side)), $cropRect, [System.Drawing.GraphicsUnit]::Pixel)
+          $gSq.Dispose()
+
+          $sizes = @(16, 32, 48, 64, 128, 256)
+          $frames = @()
+
+          foreach ($sz in $sizes) {
+            $bmp = New-Object System.Drawing.Bitmap($sz, $sz)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $g.DrawImage($square, 0, 0, $sz, $sz)
+            $g.Dispose()
+
+            $ms = New-Object System.IO.MemoryStream
+            $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+            $frames += ,@{ Size = $sz; Bytes = $ms.ToArray() }
+            $ms.Dispose()
+            $bmp.Dispose()
+          }
+
           $icoPath = "src-tauri/icons/icon.ico"
           $fs = [System.IO.File]::Open($icoPath, [System.IO.FileMode]::Create)
           $bw = New-Object System.IO.BinaryWriter($fs)
-          $bw.Write([UInt16]0); $bw.Write([UInt16]1); $bw.Write([UInt16]1)
-          $bw.Write([Byte]0); $bw.Write([Byte]0); $bw.Write([Byte]0); $bw.Write([Byte]0)
-          $bw.Write([UInt16]1); $bw.Write([UInt16]32)
-          $bw.Write([UInt32]$pngBytes.Length); $bw.Write([UInt32]22)
-          $bw.Write($pngBytes)
-          $bw.Close(); $fs.Close()
-          if (Test-Path "src-tauri/tauri.conf.json") {
-            $conf = Get-Content "src-tauri/tauri.conf.json" -Raw
-            [regex]::Matches($conf, 'icons/[^"''\s]+\.ico') | ForEach-Object {
-              $target = Join-Path "src-tauri" $_.Value
-              New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
-              Copy-Item $icoPath -Destination $target -Force
-            }
+
+          # ICONDIR header
+          $bw.Write([UInt16]0)
+          $bw.Write([UInt16]1)
+          $bw.Write([UInt16]$frames.Count)
+
+          $offset = 6 + (16 * $frames.Count)
+          foreach ($f in $frames) {
+            $wByte = [Byte]($(if ($f.Size -ge 256) { 0 } else { $f.Size }))
+            $hByte = [Byte]($(if ($f.Size -ge 256) { 0 } else { $f.Size }))
+            $bw.Write($wByte)
+            $bw.Write($hByte)
+            $bw.Write([Byte]0)
+            $bw.Write([Byte]0)
+            $bw.Write([UInt16]1)
+            $bw.Write([UInt16]32)
+            $bw.Write([UInt32]$f.Bytes.Length)
+            $bw.Write([UInt32]$offset)
+            $offset += $f.Bytes.Length
           }
+
+          foreach ($f in $frames) {
+            $bw.Write($f.Bytes)
+          }
+
+          $bw.Close()
+          $fs.Close()
+          $square.Dispose()
+          $src.Dispose()
+
+          Get-Item $icoPath | Select-Object FullName, Length
       - name: Build Tauri EXE
         shell: pwsh
         run: npx tauri build
