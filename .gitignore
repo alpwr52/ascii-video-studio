@@ -1,0 +1,9 @@
+node_modules/
+src-tauri/target/
+dist-exe/
+dist-apk/
+artifacts/
+android/app/build/
+android/.gradle/
+android/local.properties
+.DS_Store

@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ASCII Video Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@700&family=Doto:wght@400;600;700;900&family=IBM+Plex+Mono:wght@600&family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #000000;
+    --card: #111111;
+    --card2: #181818;
+    --line: #2a2a2a;
+    --fg: #f2f2f2;
+    --dim: #8a8a8a;
+    --red: #d71921;
+    --green: #22c55e;
+    --ui-font: "Doto", "Space Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 700 13px/1.35 var(--ui-font);
+    letter-spacing: 0.6px;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  body {
+    display: grid;
+    gap: 10px;
+    padding: 10px;
+    grid-template: "stage panel" minmax(0, 1fr) / minmax(0, 1fr) 365px;
+  }
+
+  /* Sol sahne alanı */
+  #stage {
+    grid-area: stage;
+    min-height: 0;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: radial-gradient(#262626 1px, transparent 1.5px) 0 0 / 14px 14px, var(--bg);
+    position: relative;
+  }
+  #stage-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    z-index: 5;
+  }
+  .stage-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  #canvas-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    max-height: 100%;
+  }
+  #out {
+    max-width: 100%;
+    max-height: calc(100dvh - 120px);
+    outline: 1px solid #444;
+    border-radius: 8px;
+    touch-action: none;
+    cursor: move;
+    display: block;
+    background: #000;
+  }
+  /* Önce / Sonra kaydırıcı tutamacı */
+  #split-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 2px;
+    background: var(--red);
+    box-shadow: 0 0 10px rgba(215, 25, 33, 0.9);
+    pointer-events: none;
+    z-index: 4;
+  }
+  #split-handle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--red);
+    color: #fff;
+    border: 2px solid #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 900 13px var(--ui-font);
+    cursor: ew-resize;
+    pointer-events: auto;
+    touch-action: none;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
+  }
+  #msg {
+    margin: 0;
+    text-align: center;
+    color: var(--dim);
+    background: rgba(0, 0, 0, 0.85);
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    padding: 6px 14px;
+    font: 700 12px var(--ui-font);
+    letter-spacing: 0.6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Sağ kontrol paneli */
+  #panel {
+    grid-area: panel;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 4px;
+  }
+  h1 {
+    margin: 0;
+    font: 900 26px "Doto", monospace;
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  h1::after {
+    content: "";
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--red);
+  }
+  .history-btns {
+    display: flex;
+    gap: 4px;
+  }
+  .icon-btn {
+    padding: 6px 10px;
+    font: 900 12px var(--ui-font);
+    border-radius: 99px;
+    min-width: 34px;
+  }
+
+  /* Dosya seçici */
+  .pick {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: var(--fg);
+    color: #000;
+    border: 1px solid var(--fg);
+    border-radius: 99px;
+    padding: 10px 14px;
+    cursor: pointer;
+    text-transform: uppercase;
+    font: 900 13px var(--ui-font);
+    letter-spacing: 0.6px;
+    flex-shrink: 0;
+  }
+
+  /* Sekmeler */
+  #tabs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    padding: 4px;
+    flex-shrink: 0;
+  }
+  .tab {
+    border: 0;
+    border-radius: 99px;
+    padding: 7px 4px;
+    font: 900 10.5px var(--ui-font);
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--dim);
+    background: transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tab.active {
+    background: var(--red);
+    color: #fff;
+  }
+
+  /* Sekme içerik alanı */
+  #tab-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-right: 2px;
+  }
+  #tab-scroll::-webkit-scrollbar { width: 5px; }
+  #tab-scroll::-webkit-scrollbar-thumb { background: #333; border-radius: 9px; }
+
+  .tab-pane {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .tab-pane.active {
+    display: flex;
+  }
+
+  section {
+    background: var(--card);
+    border: 1px solid #1d1d1d;
+    border-radius: 20px;
+    padding: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  h2 {
+    margin: 0;
+    font: 900 13px var(--ui-font);
+    text-transform: uppercase;
+    letter-spacing: 1.8px;
+    color: var(--fg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--dim);
+    font: 700 12px var(--ui-font);
+    letter-spacing: 0.6px;
+  }
+  label.col {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  label .val {
+    color: var(--fg);
+    font-weight: 900;
+    min-width: 42px;
+    text-align: right;
+  }
+  .row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  input[type=range] {
+    width: 100%;
+    max-width: 170px;
+    accent-color: var(--red);
+    cursor: pointer;
+  }
+  input[type=range].full {
+    max-width: 100%;
+  }
+  input[type=checkbox] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--red);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  input[type=color] {
+    width: 40px;
+    height: 28px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+  }
+  select, input[type=number], input[type=text] {
+    font: 700 12px var(--ui-font);
+    letter-spacing: 0.6px;
+    background: #000;
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    padding: 7px 12px;
+    outline: none;
+  }
+  select:focus, input[type=number]:focus, input[type=text]:focus {
+    border-color: var(--red);
+  }
+  input[type=number] { width: 88px; }
+  input[type=text] { width: 100%; }
+
+  button {
+    font: 900 11px var(--ui-font);
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    background: transparent;
+    color: var(--fg);
+    border: 1px solid #444;
+    border-radius: 99px;
+    padding: 9px 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  button.primary, #rec {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+  }
+  button.light {
+    background: var(--fg);
+    border-color: var(--fg);
+    color: #000;
+  }
+  button.active-pill {
+    background: var(--fg);
+    color: #000;
+    border-color: var(--fg);
+  }
+  button.small {
+    padding: 6px 10px;
+    font-size: 10px;
+  }
+  button:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .btn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .swatch {
+    padding: 7px 6px;
+    font-size: 10px;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .swatch-dot {
+    width: 100%;
+    height: 10px;
+    border-radius: 99px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  .preset-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--card2);
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    padding: 4px 6px 4px 12px;
+  }
+  .preset-item span {
+    flex: 1;
+    font: 700 11px var(--ui-font);
+    letter-spacing: 0.6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [hidden] { display: none !important; }
+
+  /* Dokunsal animasyonlar */
+  button, .pick {
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    transition: transform .25s cubic-bezier(.3, 1.8, .5, 1), background-color .2s, color .2s, border-color .2s, opacity .2s;
+  }
+  button:not(:disabled):active, .pick:active {
+    transform: scale(.94);
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+    transition-duration: .06s;
+  }
+  #rec:not(:disabled):active {
+    background: #fff;
+    border-color: #fff;
+    color: var(--red);
+  }
+  #save:not([hidden]) { animation: pop .4s cubic-bezier(.3, 1.8, .5, 1); }
+  @keyframes pop { from { transform: scale(.75); opacity: 0; } }
+
+  /* Mobil düzen (sürüklenebilir alt sahne) */
+  #grip { display: none; }
+  @media (max-width: 820px) {
+    body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px;
+    }
+    #panel {
+      order: 1;
+      flex: 1;
+      min-height: 0;
+    }
+    #stage {
+      order: 2;
+      flex: none;
+      height: var(--sheet, 44dvh);
+      overflow: hidden;
+      padding: 0 10px 10px;
+      gap: 6px;
+      transition: height .38s cubic-bezier(.25, 1.3, .4, 1);
+    }
+    #stage.dragging { transition: none; }
+    #stage.closed #view, #stage.closed #stage-top, #stage.closed #msg { opacity: 0; pointer-events: none; }
+    #stage.closed { padding-bottom: 0; gap: 0; }
+    #grip {
+      display: flex;
+      flex: none;
+      height: 28px;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      cursor: grab;
+      border: 0;
+      padding: 0;
+      background: none;
+    }
+    #grip::before {
+      content: "";
+      width: 46px;
+      height: 5px;
+      border-radius: 9px;
+      background: #666;
+      transition: width .2s, background-color .2s;
+    }
+    #grip:active::before { width: 76px; background: var(--red); }
+    #out { max-height: calc(var(--sheet, 44dvh) - 110px); }
+    h1 { font-size: 21px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<main id="stage">
+  <button id="grip" aria-label="Önizlemeyi aç veya kapat"></button>
+  <div id="stage-top">
+    <div class="stage-actions">
+      <button id="hold-orig" class="small" title="Basılı tutarak orijinal görüntüyü gör">👁 Basılı tut: Orijinal</button>
+      <button id="split-toggle" class="small" title="Önce / Sonra karşılaştırma kaydırıcısı">⇄ Önce / Sonra</button>
+    </div>
+    <div class="stage-actions">
+      <button id="play-top" class="small" disabled>▶ Oynat</button>
+      <button id="center" class="small">⌖ Ortala</button>
+    </div>
+  </div>
+  <div id="view">
+    <div id="canvas-wrap">
+      <canvas id="out" width="1920" height="1080"></canvas>
+      <div id="split-line" hidden>
+        <div id="split-handle" aria-label="Önce/Sonra kaydırıcı">⇄</div>
+      </div>
+    </div>
+  </div>
+  <p id="msg">Bir video ya da fotoğraf seç. Tuvalde sürükleyerek taşıyabilirsin.</p>
+</main>
+
+<aside id="panel">
+  <div class="brand-row">
+    <h1>ASCII</h1>
+    <div class="history-btns">
+      <button id="undo-btn" class="icon-btn" title="Geri Al (Ctrl+Z)" disabled>↩</button>
+      <button id="redo-btn" class="icon-btn" title="Yinele (Ctrl+Y)" disabled>↪</button>
+    </div>
+  </div>
+
+  <label class="pick">+ Video / Fotoğraf Seç<input type="file" id="file" accept="video/*,image/*" hidden></label>
+
+  <nav id="tabs" role="tablist">
+    <button class="tab active" data-tab="style">Stil</button>
+    <button class="tab" data-tab="fx">Efekt</button>
+    <button class="tab" data-tab="canvas">Tuval</button>
+    <button class="tab" data-tab="video">Video</button>
+    <button class="tab" data-tab="export">Çıktı</button>
+  </nav>
+
+  <div id="tab-scroll">
+    <!-- 1. STİL & HARFLER -->
+    <div class="tab-pane active" data-pane="style">
+      <section>
+        <h2>Stil & Şekil</h2>
+        <label>Stil
+          <select id="styleMode">
+            <option value="ascii">ASCII Harfleri</option>
+            <option value="braille">Braille (2×4 Nokta)</option>
+            <option value="dots">Noktalar (Halftone)</option>
+            <option value="lines">Çizgiler (Halftone)</option>
+            <option value="blocks">Bloklar (░▒▓█)</option>
+            <option value="dither">Dither (Bayer 4×4)</option>
+          </select>
+        </label>
+        <label id="shape-row" hidden>Nokta şekli
+          <select id="dotShape">
+            <option value="circle">Daire</option>
+            <option value="square">Kare</option>
+            <option value="diamond">Baklava</option>
+            <option value="line">Çizgi</option>
+          </select>
+        </label>
+        <label id="angle-row" hidden>Açı <span class="val" id="angleVal">0°</span>
+          <input type="range" id="dotAngle" min="0" max="180" value="0">
+        </label>
+        <label>Detay <span class="val" id="colsVal">100</span>
+          <input type="range" id="cols" min="32" max="200" value="100">
+        </label>
+        <label>Parlaklık <span class="val" id="brightVal">0</span>
+          <input type="range" id="brightness" min="-100" max="100" value="0">
+        </label>
+        <label>Kontrast <span class="val" id="contrastVal">0</span>
+          <input type="range" id="contrast" min="-100" max="100" value="0">
+        </label>
+      </section>
+
+      <section>
+        <h2>Harfleri Özelleştir</h2>
+        <label>Yazı tipi
+          <select id="fontFamily">
+            <option value="Space Mono">Terminal (Space Mono)</option>
+            <option value="Courier Prime">Daktilo (Courier Prime)</option>
+            <option value="VT323">Pixel (VT323)</option>
+            <option value="IBM Plex Mono">Modern (IBM Plex Mono)</option>
+          </select>
+        </label>
+        <label class="col">Kendi yazını kullan (boş bırakırsan standart)
+          <input type="text" id="customText" placeholder="Örn: MERHABA DÜNYA ★">
+        </label>
+        <label>Önde duran nesneyi öne çıkar
+          <input type="checkbox" id="saliencyOn">
+        </label>
+        <label id="saliency-row" hidden>Odak gücü <span class="val" id="saliencyVal">60%</span>
+          <input type="range" id="saliencyAmt" min="10" max="100" value="60">
+        </label>
+      </section>
+    </div>
+
+    <!-- 2. GÖRÜNÜM & EFEKTLER -->
+    <div class="tab-pane" data-pane="fx">
+      <section>
+        <h2>Renk & Hazır Temalar</h2>
+        <label>Renk modu
+          <select id="mode">
+            <option value="color">Orijinal Renkler</option>
+            <option value="one">Tek Renk (Mürekkep)</option>
+          </select>
+        </label>
+        <label>Mürekkep rengi <input type="color" id="ink" value="#f2f2f2"></label>
+        <label>Tersle (açık zemin için) <input type="checkbox" id="invert"></label>
+        <div class="swatch-grid">
+          <button class="swatch" data-theme="matrix">
+            <span class="swatch-dot" style="background:linear-gradient(90deg,#051005 50%,#22ff66 50%)"></span>
+            Yeşil
+          </button>
+          <button class="swatch" data-theme="purple">
+            <span class="swatch-dot" style="background:linear-gradient(90deg,#0d0618 50%,#c084fc 50%)"></span>
+            Mor
+          </button>
+          <button class="swatch" data-theme="amber">
+            <span class="swatch-dot" style="background:linear-gradient(90deg,#120b02 50%,#ffaa00 50%)"></span>
+            Amber
+          </button>
+          <button class="swatch" data-theme="dot">
+            <span class="swatch-dot" style="background:linear-gradient(90deg,#000000 50%,#d71921 50%)"></span>
+            Kırmızı
+          </button>
+          <button class="swatch" data-theme="paper">
+            <span class="swatch-dot" style="background:linear-gradient(90deg,#f4f1ea 50%,#18181b 50%)"></span>
+            Açık Zemin
+          </button>
+          <button class="swatch" data-theme="mono">
+            <span class="swatch-dot" style="background:linear-gradient(90deg,#000000 50%,#f2f2f2 50%)"></span>
+            Siyah/Beyaz
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Görünüm Efektleri</h2>
+        <label>Tarama çizgileri (CRT) <input type="checkbox" id="fxScan"></label>
+        <label>Parlama (Glow) <input type="checkbox" id="fxGlow"></label>
+        <label>Tane (Film Grain) <input type="checkbox" id="fxGrain"></label>
+        <label>Kenar karartma (Vignette) <input type="checkbox" id="fxVig"></label>
+        <label>Renk kayması (RGB Split) <input type="checkbox" id="fxChroma"></label>
+        <label>Efekt yoğunluğu <span class="val" id="fxAmtVal">50%</span>
+          <input type="range" id="fxAmt" min="10" max="100" value="50">
+        </label>
+      </section>
+    </div>
+
+    <!-- 3. TUVAL & DUVAR KAĞIDI -->
+    <div class="tab-pane" data-pane="canvas">
+      <section>
+        <h2>Cihaza Göre Boyut</h2>
+        <label>Boyut
+          <select id="preset">
+            <option value="1920x1080">1080p Monitör (1920×1080)</option>
+            <option value="3840x2160">4K Monitör (3840×2160)</option>
+            <option value="3440x1440">Ultrawide (3440×1440)</option>
+            <option value="1290x2796">iPhone Pro Max (1290×2796)</option>
+            <option value="1080x2400">Samsung Galaxy (1080×2400)</option>
+            <option value="1080x1920">Dikey 9:16 (1080×1920)</option>
+            <option value="1080x1080">Kare 1:1 (1080×1080)</option>
+            <option value="custom">Özel</option>
+          </select>
+        </label>
+        <label id="custom" hidden>
+          <input type="number" id="w" value="1920" min="240" max="3840"> ×
+          <input type="number" id="h" value="1080" min="240" max="3840">
+        </label>
+        <label>Büyüklük <span class="val" id="sizeText">75%</span>
+          <input type="range" id="size" min="10" max="250" value="75">
+        </label>
+      </section>
+
+      <section>
+        <h2>Arka Plan & Duvar Kağıdı</h2>
+        <label>Ana renk <input type="color" id="bg" value="#000000"></label>
+        <label>Gradyan arka plan <input type="checkbox" id="gradOn"></label>
+        <div id="grad-opts" hidden style="display:flex;flex-direction:column;gap:10px">
+          <label>İkinci renk <input type="color" id="bg2" value="#1a0912"></label>
+          <label>Gradyan tipi
+            <select id="gradType">
+              <option value="linear">Dikey geçiş</option>
+              <option value="radial">Dairesel (Radial)</option>
+            </select>
+          </label>
+          <label>Hareketli gradyan <input type="checkbox" id="gradAnim"></label>
+        </div>
+        <label>Saat ve widget alanı payı <input type="checkbox" id="clockSafe"></label>
+        <label id="clock-row" hidden>Üst boşluk <span class="val" id="clockVal">26%</span>
+          <input type="range" id="clockHeight" min="10" max="45" value="26">
+        </label>
+      </section>
+    </div>
+
+    <!-- 4. VİDEOYA ÖZEL -->
+    <div class="tab-pane" data-pane="video">
+      <section>
+        <h2>Zaman Efektleri</h2>
+        <label>Efekt
+          <select id="timeFx">
+            <option value="none">Yok</option>
+            <option value="glitch">Glitch (Titreşim / Kayma)</option>
+            <option value="wave">Eski TV Dalgalanması</option>
+            <option value="matrix">Yazı Yağmuru (Matrix)</option>
+          </select>
+        </label>
+        <label>Müziğe tepki (Ses) <input type="checkbox" id="audioReact"></label>
+        <label>Hız <span class="val" id="speedVal">1.00×</span>
+          <input type="range" id="speed" min="0.25" max="2.5" step="0.05" value="1">
+        </label>
+        <label>Yumuşak döngü (Boomerang) <input type="checkbox" id="smoothLoop"></label>
+        <button id="play" disabled>▶ Oynat / Durdur</button>
+      </section>
+    </div>
+
+    <!-- 5. ÇIKTI & KAYITLI AYARLAR -->
+    <div class="tab-pane" data-pane="export">
+      <section>
+        <h2>Kayıtlı Ayarlar</h2>
+        <div class="row-between">
+          <input type="text" id="presetName" placeholder="Ayar adı (örn: Retro CRT)">
+          <button id="savePreset" class="light small">Kaydet</button>
+        </div>
+        <div id="presetList" style="display:flex;flex-direction:column;gap:6px"></div>
+      </section>
+
+      <section>
+        <h2>Çıktı & Paylaşım</h2>
+        <label>Videoya sesi de kaydet <input type="checkbox" id="sound"></label>
+        <button id="rec" disabled>● Video Kaydet (MP4 / WebM)</button>
+        <button id="gifBtn" disabled>GIF Olarak İndir (Kısa Klip)</button>
+        <button id="html" disabled>HTML Olarak İndir (Etkileşimli)</button>
+        <button id="png" disabled>Bu Kareyi PNG İndir</button>
+        <button id="shareBtn" disabled>↗ Tek Dokunuşla Paylaş</button>
+        <button id="save" class="primary" hidden>Hazır Dosyayı İndir</button>
+      </section>
+
+      <section>
+        <h2>Toplu Fotoğraf Çevirme</h2>
+        <label class="pick" style="background:var(--card2);color:var(--fg);border-color:#555">
+          + Çoklu Fotoğraf Seç & Çevir
+          <input type="file" id="batchFiles" accept="image/*" multiple hidden>
+        </label>
+        <p id="batchStatus" style="margin:0;font:700 11px var(--ui-font);letter-spacing:0.6px;color:var(--dim)"></p>
+      </section>
+    </div>
+  </div>
+</aside>
+
+<video id="vid" playsinline muted loop preload="auto" crossorigin="anonymous" style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none"></video>
+
+<script>
+const $ = id => document.getElementById(id);
+const vid = $('vid'), out = $('out'), ctx = out.getContext('2d');
+const small = document.createElement('canvas'), sctx = small.getContext('2d', {willReadFrequently: true});
+const art = document.createElement('canvas'), actx = art.getContext('2d');
+const origCanvas = document.createElement('canvas'), octx = origCanvas.getContext('2d');
+
+const CHARS_ASCII = ' .:-=+*xo%#W&@';
+const CHARS_BLOCKS = ' ░▒▓█';
+const BAYER_4X4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5]
+];
+
+const cache = {};
+const pos = {x: 0, y: 0};
+let frame, pixels, url, result = null, recording = false, dirty = true;
+let photo = null;
+let showOriginal = false, splitOn = false, splitPos = 0.5;
+
+// Ses analizi (Müziğe tepki)
+let audioCtx = null, audioSrc = null, audioDest = null, analyser = null, freqData = null, audioLevel = 0;
+
+// Matrix yağmuru sütunları
+let rainDrops = [];
+
+// Geri al / Yinele (Undo / Redo)
+const STATE_IDS = [
+  'styleMode', 'dotShape', 'dotAngle', 'cols', 'brightness', 'contrast',
+  'fontFamily', 'customText', 'saliencyOn', 'saliencyAmt',
+  'mode', 'ink', 'invert',
+  'fxScan', 'fxGlow', 'fxGrain', 'fxVig', 'fxChroma', 'fxAmt',
+  'preset', 'w', 'h', 'size', 'bg', 'gradOn', 'bg2', 'gradType', 'gradAnim',
+  'clockSafe', 'clockHeight', 'timeFx', 'audioReact', 'speed', 'smoothLoop'
+];
+let history = [], histIdx = -1, applyingHistory = false;
+
+const srcW = () => photo ? photo.naturalWidth : vid.videoWidth;
+const srcH = () => photo ? photo.naturalHeight : vid.videoHeight;
+
+function setMsg(txt) { $('msg').textContent = txt; }
+
+// --- Sekme geçişleri ---
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === btn));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === btn.dataset.tab));
+  };
+});
+
+// --- Durum yönetimi (Undo/Redo + Kayıtlı ayarlar) ---
+function getState() {
+  const s = {};
+  for (const id of STATE_IDS) {
+    const el = $(id);
+    s[id] = el.type === 'checkbox' ? el.checked : el.value;
+  }
+  return s;
+}
+function applyState(s) {
+  if (!s) return;
+  applyingHistory = true;
+  for (const id of STATE_IDS) {
+    if (s[id] === undefined) continue;
+    const el = $(id);
+    if (el.type === 'checkbox') el.checked = !!s[id];
+    else el.value = s[id];
+  }
+  syncUI();
+  resize();
+  vid.playbackRate = +$('speed').value || 1;
+  applyingHistory = false;
+  dirty = true;
+}
+function pushHistory() {
+  if (applyingHistory) return;
+  const snap = JSON.stringify(getState());
+  if (history[histIdx] === snap) return;
+  history = history.slice(0, histIdx + 1);
+  history.push(snap);
+  if (history.length > 40) history.shift();
+  histIdx = history.length - 1;
+  updateHistoryBtns();
+}
+function updateHistoryBtns() {
+  $('undo-btn').disabled = histIdx <= 0;
+  $('redo-btn').disabled = histIdx >= history.length - 1;
+}
+$('undo-btn').onclick = () => {
+  if (histIdx > 0) { histIdx--; applyState(JSON.parse(history[histIdx])); updateHistoryBtns(); setMsg('Geri alındı.'); }
+};
+$('redo-btn').onclick = () => {
+  if (histIdx < history.length - 1) { histIdx++; applyState(JSON.parse(history[histIdx])); updateHistoryBtns(); setMsg('Yinelendi.'); }
+};
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && document.activeElement.tagName !== 'INPUT') {
+    e.preventDefault();
+    if (e.shiftKey) $('redo-btn').click();
+    else $('undo-btn').click();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && document.activeElement.tagName !== 'INPUT') {
+    e.preventDefault();
+    $('redo-btn').click();
+  }
+});
+
+// --- UI senkronizasyonu ---
+function syncUI() {
+  const st = $('styleMode').value;
+  const isHalf = st === 'dots' || st === 'lines';
+  $('shape-row').hidden = !isHalf;
+  $('angle-row').hidden = !isHalf;
+  $('angleVal').textContent = $('dotAngle').value + '°';
+  $('colsVal').textContent = $('cols').value;
+  $('brightVal').textContent = $('brightness').value;
+  $('contrastVal').textContent = $('contrast').value;
+  $('saliency-row').hidden = !$('saliencyOn').checked;
+  $('saliencyVal').textContent = $('saliencyAmt').value + '%';
+  $('fxAmtVal').textContent = $('fxAmt').value + '%';
+  $('sizeText').textContent = $('size').value + '%';
+  $('grad-opts').hidden = !$('gradOn').checked;
+  $('clock-row').hidden = !$('clockSafe').checked;
+  $('clockVal').textContent = $('clockHeight').value + '%';
+  $('speedVal').textContent = (+$('speed').value).toFixed(2) + '×';
+  $('custom').hidden = $('preset').value !== 'custom';
+}
+
+// --- Hazır temalar ---
+const THEMES = {
+  matrix: { bg: '#030d05', bg2: '#001a08', ink: '#22ff66', mode: 'one', invert: false },
+  purple: { bg: '#0a0514', bg2: '#1f0b3a', ink: '#c084fc', mode: 'one', invert: false },
+  amber:  { bg: '#0f0902', bg2: '#241400', ink: '#ffaa00', mode: 'one', invert: false },
+  dot:    { bg: '#000000', bg2: '#1a0406', ink: '#d71921', mode: 'one', invert: false },
+  paper:  { bg: '#f4f1ea', bg2: '#e2dcd0', ink: '#18181b', mode: 'one', invert: true  },
+  mono:   { bg: '#000000', bg2: '#161616', ink: '#f2f2f2', mode: 'one', invert: false }
+};
+document.querySelectorAll('.swatch').forEach(btn => {
+  btn.onclick = () => {
+    const t = THEMES[btn.dataset.theme];
+    if (!t) return;
+    $('bg').value = t.bg;
+    $('bg2').value = t.bg2;
+    $('ink').value = t.ink;
+    $('mode').value = t.mode;
+    $('invert').checked = t.invert;
+    dirty = true;
+    pushHistory();
+    setMsg(btn.textContent.trim() + ' teması uygulandı.');
+  };
+});
+
+// --- Kayıtlı ayarlar (localStorage) ---
+const PRESET_KEY = 'ascii_studio_presets_v1';
+function loadPresets() {
+  try { return JSON.parse(localStorage.getItem(PRESET_KEY) || '[]'); } catch { return []; }
+}
+function savePresets(list) {
+  try { localStorage.setItem(PRESET_KEY, JSON.stringify(list)); } catch {}
+}
+function renderPresets() {
+  const list = loadPresets();
+  const box = $('presetList');
+  box.innerHTML = '';
+  if (!list.length) {
+    box.innerHTML = '<span style="font:700 11px var(--ui-font);letter-spacing:0.6px;color:var(--dim)">Henüz kayıtlı ayar yok.</span>';
+    return;
+  }
+  list.forEach((p, idx) => {
+    const row = document.createElement('div');
+    row.className = 'preset-item';
+    const name = document.createElement('span');
+    name.textContent = p.name;
+    const load = document.createElement('button');
+    load.className = 'small';
+    load.textContent = 'Yükle';
+    load.onclick = () => { applyState(p.state); pushHistory(); setMsg('"' + p.name + '" yüklendi.'); };
+    const del = document.createElement('button');
+    del.className = 'small';
+    del.textContent = '×';
+    del.onclick = () => {
+      const next = loadPresets();
+      next.splice(idx, 1);
+      savePresets(next);
+      renderPresets();
+    };
+    row.append(name, load, del);
+    box.appendChild(row);
+  });
+}
+$('savePreset').onclick = () => {
+  const name = $('presetName').value.trim() || ('Ayar ' + (loadPresets().length + 1));
+  const list = loadPresets();
+  list.unshift({ name, state: getState() });
+  savePresets(list.slice(0, 20));
+  $('presetName').value = '';
+  renderPresets();
+  setMsg('"' + name + '" kaydedildi.');
+};
+
+// --- Karakter önbelleği ---
+function getCharSet() {
+  const st = $('styleMode').value;
+  if (st === 'blocks') return CHARS_BLOCKS;
+  const custom = $('customText').value;
+  if (custom && custom.trim().length > 0) return custom;
+  return CHARS_ASCII;
+}
+function glyphs(cw, ch, chars, font) {
+  const key = `${cw}_${ch}_${font}_${chars}`;
+  return cache[key] ||= [...chars].map(letter => {
+    const c = document.createElement('canvas');
+    c.width = cw; c.height = ch;
+    const g = c.getContext('2d', {willReadFrequently: true});
+    const mult = font === 'VT323' ? 1.85 : 1.55;
+    g.font = `bold ${Math.round(cw * mult)}px "${font}", "Space Mono", monospace`;
+    g.textBaseline = 'middle';
+    g.textAlign = 'center';
+    g.fillStyle = '#fff';
+    g.fillText(letter, cw / 2, ch / 2);
+    const d = g.getImageData(0, 0, cw, ch).data, dots = [];
+    for (let i = 0; i < cw * ch; i++) if (d[i * 4 + 3] > 30) dots.push([i % cw, (i / cw) | 0, d[i * 4 + 3]]);
+    return dots;
+  });
+}
+
+// --- Ses analizini başlat ---
+function ensureAudio() {
+  if (audioCtx) return true;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    audioSrc = audioCtx.createMediaElementSource(vid);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+    audioDest = audioCtx.createMediaStreamDestination();
+    audioSrc.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    analyser.connect(audioDest);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// --- Parlaklık / Kontrast ---
+function adjustLum(r, g, b, bright, contrast) {
+  const cf = (259 * (contrast + 255)) / (255 * (259 - contrast));
+  r = cf * (r - 128) + 128 + bright * 1.4;
+  g = cf * (g - 128) + 128 + bright * 1.4;
+  b = cf * (b - 128) + 128 + bright * 1.4;
+  return [
+    Math.max(0, Math.min(255, r)),
+    Math.max(0, Math.min(255, g)),
+    Math.max(0, Math.min(255, b))
+  ];
+}
+
+// --- Arka plan çizimi ---
+function drawBackground(timeSec) {
+  if ($('gradOn').checked) {
+    const c1 = $('bg').value, c2 = $('bg2').value;
+    const shift = $('gradAnim').checked ? Math.sin(timeSec * 0.8) * 0.18 : 0;
+    let grad;
+    if ($('gradType').value === 'radial') {
+      grad = ctx.createRadialGradient(
+        out.width * (0.5 + shift), out.height * 0.45, out.width * 0.05,
+        out.width * 0.5, out.height * 0.5, Math.max(out.width, out.height) * 0.8
+      );
+    } else {
+      grad = ctx.createLinearGradient(0, out.height * shift, 0, out.height * (1 + shift));
+    }
+    grad.addColorStop(0, c1);
+    grad.addColorStop(1, c2);
+    ctx.fillStyle = grad;
+  } else {
+    ctx.fillStyle = $('bg').value;
+  }
+  ctx.fillRect(0, 0, out.width, out.height);
+}
+
+// --- Ana çizim fonksiyonu ---
+function draw(nowSec = 0) {
+  drawBackground(nowSec);
+  if (!srcW() || (!photo && vid.readyState < 2)) return;
+
+  // Ses seviyesi güncelle
+  if ($('audioReact').checked && analyser && !vid.paused) {
+    analyser.getByteFrequencyData(freqData);
+    let sum = 0;
+    for (let i = 0; i < 20; i++) sum += freqData[i];
+    audioLevel = sum / (20 * 255);
+  } else {
+    audioLevel *= 0.85;
+  }
+
+  const ratio = srcW() / srcH();
+  const baseScale = +$('size').value / 100;
+  const pulse = $('audioReact').checked ? (1 + audioLevel * 0.12) : 1;
+  const scale = baseScale * pulse;
+  const dw = Math.min(out.width, out.height * ratio) * scale;
+  const dh = dw / ratio;
+  const ox = (out.width - dw) / 2 + pos.x * out.width;
+  const oy = (out.height - dh) / 2 + pos.y * out.height;
+
+  // Orijinal görüntüyü tek başına göster (basılı tut)
+  if (showOriginal) {
+    ctx.drawImage(photo || vid, ox, oy, dw, dh);
+    return;
+  }
+
+  const style = $('styleMode').value;
+  const cols = +$('cols').value;
+  const bright = +$('brightness').value;
+  const contrast = +$('contrast').value;
+  const one = $('mode').value === 'one';
+  const invert = $('invert').checked;
+  const inkHex = $('ink').value;
+  const ink = parseInt(inkHex.slice(1), 16);
+  const inkR = ink >> 16, inkG = (ink >> 8) & 255, inkB = ink & 255;
+  const saliencyOn = $('saliencyOn').checked;
+  const saliencyAmt = +$('saliencyAmt').value / 100;
+  const clockSafe = $('clockSafe').checked;
+  const clockFrac = +$('clockHeight').value / 100;
+  const timeFx = $('timeFx').value;
+
+  const cw = Math.min(18, Math.max(4, Math.round(dw / cols)));
+  const ch = (style === 'dots' || style === 'lines') ? cw : Math.round(cw * 1.65);
+  const rows = Math.max(1, Math.round(cols * cw / ratio / ch));
+
+  if (small.width !== cols || small.height !== rows) { small.width = cols; small.height = rows; }
+  if (art.width !== cols * cw || art.height !== rows * ch) {
+    art.width = cols * cw; art.height = rows * ch;
+    frame = actx.createImageData(art.width, art.height);
+    pixels = new Uint32Array(frame.data.buffer);
+  }
+  sctx.clearRect(0, 0, cols, rows);
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(photo || vid, 0, 0, cols, rows);
+  const px = sctx.getImageData(0, 0, cols, rows).data;
+
+  // Matrix yağmuru sütunlarını hazırla
+  if (timeFx === 'matrix' && rainDrops.length !== cols) {
+    rainDrops = Array.from({length: cols}, () => Math.random() * rows);
+  }
+  if (timeFx === 'matrix') {
+    for (let c = 0; c < cols; c++) rainDrops[c] = (rainDrops[c] + 0.35 + (c % 5) * 0.08) % (rows + 10);
+  }
+
+  // Efekt: Parlama
+  ctx.save();
+  if ($('fxGlow').checked) {
+    const gAmt = (+$('fxAmt').value / 100) * 18 + (audioLevel * 12);
+    ctx.shadowColor = one ? inkHex : 'rgba(255,255,255,0.75)';
+    ctx.shadowBlur = gAmt;
+  }
+
+  if (style === 'dots' || style === 'lines') {
+    // Halftone (Nokta / Çizgi) çizimi
+    actx.clearRect(0, 0, art.width, art.height);
+    const shape = style === 'lines' ? 'line' : $('dotShape').value;
+    const rad = (+$('dotAngle').value * Math.PI) / 180;
+    for (let y = 0; y < rows; y++) {
+      const waveX = timeFx === 'wave' ? Math.sin(nowSec * 6 + y * 0.45) * 4 : 0;
+      const glitchX = (timeFx === 'glitch' && Math.random() < 0.04) ? (Math.random() - 0.5) * 26 : 0;
+      for (let x = 0; x < cols; x++) {
+        const i = (y * cols + x) * 4;
+        if (px[i + 3] < 30) continue;
+        let [r, g, b] = adjustLum(px[i], px[i + 1], px[i + 2], bright, contrast);
+        let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        if (invert) lum = 1 - lum;
+        if (saliencyOn) {
+          const dist = Math.hypot((x / cols - 0.5) * 2, (y / rows - 0.5) * 2);
+          lum *= Math.max(0.15, 1 - Math.max(0, dist - 0.3) * saliencyAmt);
+        }
+        const screenY = oy + (y / rows) * dh;
+        if (clockSafe && screenY < out.height * clockFrac) {
+          lum *= 0.25 + 0.75 * Math.pow(screenY / (out.height * clockFrac), 2);
+        }
+        if (lum < 0.05) continue;
+        actx.fillStyle = one ? inkHex : `rgb(${r | 0},${g | 0},${b | 0})`;
+        const cx = (x + 0.5) * cw + waveX + glitchX;
+        const cy = (y + 0.5) * ch;
+        const radSize = (Math.min(cw, ch) * 0.52) * lum;
+        actx.save();
+        actx.translate(cx, cy);
+        if (rad) actx.rotate(rad);
+        if (shape === 'circle') {
+          actx.beginPath();
+          actx.arc(0, 0, radSize, 0, Math.PI * 2);
+          actx.fill();
+        } else if (shape === 'square') {
+          actx.fillRect(-radSize, -radSize, radSize * 2, radSize * 2);
+        } else if (shape === 'diamond') {
+          actx.rotate(Math.PI / 4);
+          actx.fillRect(-radSize * 0.85, -radSize * 0.85, radSize * 1.7, radSize * 1.7);
+        } else {
+          const th = Math.max(1, ch * 0.85 * lum);
+          actx.fillRect(-cw * 0.55, -th / 2, cw * 1.1, th);
+        }
+        actx.restore();
+      }
+    }
+    ctx.drawImage(art, ox, oy, dw, dh);
+  } else if (style === 'braille') {
+    // Braille 2x4 Unicode (U+2800..U+28FF)
+    actx.clearRect(0, 0, art.width, art.height);
+    actx.font = `bold ${Math.round(cw * 1.5)}px "Space Mono", monospace`;
+    actx.textAlign = 'center';
+    actx.textBaseline = 'middle';
+    const bmap = [
+      [0, 0, 1], [0, 1, 2], [0, 2, 4], [1, 0, 8],
+      [1, 1, 16], [1, 2, 32], [0, 3, 64], [1, 3, 128]
+    ];
+    for (let y = 0; y < rows; y++) {
+      const glitchX = (timeFx === 'glitch' && Math.random() < 0.04) ? (Math.random() - 0.5) * 18 : 0;
+      const waveX = timeFx === 'wave' ? Math.sin(nowSec * 6 + y * 0.4) * 3 : 0;
+      for (let x = 0; x < cols; x++) {
+        const i = (y * cols + x) * 4;
+        if (px[i + 3] < 30) continue;
+        let [r, g, b] = adjustLum(px[i], px[i + 1], px[i + 2], bright, contrast);
+        let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        if (invert) lum = 1 - lum;
+        if (saliencyOn) {
+          const dist = Math.hypot((x / cols - 0.5) * 2, (y / rows - 0.5) * 2);
+          lum *= Math.max(0.15, 1 - Math.max(0, dist - 0.3) * saliencyAmt);
+        }
+        const screenY = oy + (y / rows) * dh;
+        if (clockSafe && screenY < out.height * clockFrac) lum *= 0.3;
+        let mask = 0;
+        const dots = Math.round(lum * 8);
+        for (let k = 0; k < dots; k++) mask |= bmap[k][2];
+        if (!mask) continue;
+        actx.fillStyle = one ? inkHex : `rgb(${r | 0},${g | 0},${b | 0})`;
+        actx.fillText(String.fromCharCode(0x2800 + mask), (x + 0.5) * cw + glitchX + waveX, (y + 0.5) * ch);
+      }
+    }
+    ctx.drawImage(art, ox, oy, dw, dh);
+  } else {
+    // ASCII, Bloklar, Dither (hızlı piksel kopyalama)
+    const chars = getCharSet();
+    const font = $('fontFamily').value;
+    const set = glyphs(cw, ch, chars, font);
+    const W = art.width;
+    const useCustom = $('customText').value.trim().length > 0 && style === 'ascii';
+    pixels.fill(0);
+
+    for (let y = 0; y < rows; y++) {
+      const waveShift = timeFx === 'wave' ? Math.round(Math.sin(nowSec * 6 + y * 0.45) * 2) : 0;
+      const glitchRow = (timeFx === 'glitch' && Math.random() < 0.05) ? Math.round((Math.random() - 0.5) * 8) : 0;
+      for (let x = 0; x < cols; x++) {
+        const sx = (x + waveShift + glitchRow + cols) % cols;
+        const i = (y * cols + sx) * 4;
+        if (px[i + 3] < 30) continue;
+        let [r, g, b] = adjustLum(px[i], px[i + 1], px[i + 2], bright, contrast);
+        let lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        if (invert) lum = 1 - lum;
+        if (style === 'dither') {
+          const thr = (BAYER_4X4[y & 3][x & 3] + 0.5) / 16;
+          lum = lum > thr ? Math.min(1, lum * 1.15) : lum * 0.2;
+        }
+        if (saliencyOn) {
+          const dist = Math.hypot((x / cols - 0.5) * 2, (y / rows - 0.5) * 2);
+          lum *= Math.max(0.15, 1 - Math.max(0, dist - 0.3) * saliencyAmt);
+        }
+        const screenY = oy + (y / rows) * dh;
+        if (clockSafe && screenY < out.height * clockFrac) {
+          lum *= 0.2 + 0.8 * Math.pow(screenY / (out.height * clockFrac), 2);
+        }
+        if (timeFx === 'matrix') {
+          const head = rainDrops[x];
+          const d = head - y;
+          if (d >= 0 && d < 6) lum = Math.min(1, lum + (6 - d) / 7);
+        }
+        let cIdx;
+        if (useCustom) {
+          if (lum < 0.16) continue;
+          cIdx = (y * cols + x) % chars.length;
+        } else {
+          cIdx = Math.round(lum * (chars.length - 1));
+          if (cIdx <= 0) continue;
+        }
+        const dots = set[cIdx];
+        const cr = one ? inkR : (r | 0);
+        const cg = one ? inkG : (g | 0);
+        const cb = one ? inkB : (b | 0);
+        const rgb = (cb << 16) | (cg << 8) | cr;
+        const base = y * ch * W + x * cw;
+        for (const [dx, dy, a] of dots) pixels[base + dy * W + dx] = (a << 24) | rgb;
+      }
+    }
+    actx.putImageData(frame, 0, 0);
+
+    // Efekt: RGB Split (Renk kayması)
+    if ($('fxChroma').checked) {
+      const shift = Math.max(2, Math.round((+$('fxAmt').value / 100) * 14));
+      ctx.globalAlpha = 0.55;
+      ctx.drawImage(art, ox - shift, oy, dw, dh);
+      ctx.drawImage(art, ox + shift, oy, dw, dh);
+      ctx.globalAlpha = 1;
+    }
+    ctx.drawImage(art, ox, oy, dw, dh);
+  }
+  ctx.restore();
+
+  // Önce / Sonra bölünmüş ekran (split slider)
+  if (splitOn) {
+    const splitX = out.width * splitPos;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, splitX, out.height);
+    ctx.clip();
+    drawBackground(nowSec);
+    ctx.drawImage(photo || vid, ox, oy, dw, dh);
+    ctx.restore();
+  }
+
+  // Son işlemler (Scanlines, Grain, Vignette)
+  const fxPower = +$('fxAmt').value / 100;
+  if ($('fxScan').checked) {
+    ctx.fillStyle = `rgba(0,0,0,${0.32 * fxPower + 0.08})`;
+    for (let y = 0; y < out.height; y += 6) ctx.fillRect(0, y, out.width, 2);
+  }
+  if ($('fxGrain').checked) {
+    ctx.fillStyle = `rgba(255,255,255,${0.09 * fxPower})`;
+    const count = Math.round(900 * fxPower);
+    for (let i = 0; i < count; i++) {
+      ctx.fillRect(Math.random() * out.width, Math.random() * out.height, 2, 2);
+    }
+  }
+  if ($('fxVig').checked) {
+    const g = ctx.createRadialGradient(
+      out.width / 2, out.height / 2, Math.min(out.width, out.height) * 0.28,
+      out.width / 2, out.height / 2, Math.max(out.width, out.height) * 0.65
+    );
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, `rgba(0,0,0,${0.75 * fxPower})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, out.width, out.height);
+  }
+}
+
+// --- Animasyon döngüsü ---
+let lastTime = -1;
+(function loop(nowMs) {
+  const nowSec = nowMs / 1000;
+  const animatedFx = $('gradAnim').checked || $('timeFx').value !== 'none' || $('fxGrain').checked || ($('audioReact').checked && !vid.paused);
+  if (dirty || animatedFx || vid.currentTime !== lastTime) {
+    dirty = false;
+    lastTime = vid.currentTime;
+    draw(nowSec);
+  }
+  requestAnimationFrame(loop);
+})(0);
+
+// Yazı tipleri yüklenince önbelleği yenile
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => { for (const k in cache) delete cache[k]; dirty = true; });
+}
+
+// --- Boyutlandırma ---
+function resize() {
+  const custom = $('preset').value === 'custom';
+  $('custom').hidden = !custom;
+  const [w, h] = custom ? [$('w').value, $('h').value] : $('preset').value.split('x');
+  const even = n => Math.round(Math.min(3840, Math.max(240, +n || 240)) / 2) * 2;
+  out.width = even(w);
+  out.height = even(h);
+  dirty = true;
+}
+$('preset').onchange = $('w').onchange = $('h').onchange = () => { resize(); pushHistory(); };
+
+// Panel input dinleyicileri
+$('panel').addEventListener('input', e => {
+  if (e.target.id === 'presetName') return;
+  if (e.target.id === 'ink') $('mode').value = 'one';
+  if (e.target.id === 'speed') vid.playbackRate = +$('speed').value || 1;
+  if (e.target.id === 'audioReact' && e.target.checked) ensureAudio();
+  syncUI();
+  dirty = true;
+});
+$('panel').addEventListener('change', e => {
+  if (e.target.id === 'presetName' || e.target.id === 'file' || e.target.id === 'batchFiles') return;
+  pushHistory();
+});
+
+$('center').onclick = () => { pos.x = pos.y = 0; dirty = true; setMsg('Ortalandı.'); };
+
+// --- Sürükleyerek taşıma ---
+let drag;
+out.onpointerdown = e => { drag = [e.clientX, e.clientY]; out.setPointerCapture(e.pointerId); };
+out.onpointermove = e => {
+  if (!drag) return;
+  const box = out.getBoundingClientRect();
+  pos.x += (e.clientX - drag[0]) / box.width;
+  pos.y += (e.clientY - drag[1]) / box.height;
+  drag = [e.clientX, e.clientY];
+  dirty = true;
+};
+out.onpointerup = out.onpointercancel = () => drag = null;
+
+// --- Orijinali göster (Basılı tut) ---
+const holdBtn = $('hold-orig');
+const startOrig = e => { e.preventDefault(); showOriginal = true; holdBtn.classList.add('active-pill'); dirty = true; };
+const endOrig = () => { showOriginal = false; holdBtn.classList.remove('active-pill'); dirty = true; };
+holdBtn.onpointerdown = startOrig;
+holdBtn.onpointerup = holdBtn.onpointercancel = holdBtn.onpointerleave = endOrig;
+
+// --- Önce / Sonra kaydırıcısı ---
+const splitLine = $('split-line'), splitHandle = $('split-handle');
+$('split-toggle').onclick = () => {
+  splitOn = !splitOn;
+  splitLine.hidden = !splitOn;
+  $('split-toggle').classList.toggle('active-pill', splitOn);
+  dirty = true;
+};
+let draggingSplit = false;
+splitHandle.onpointerdown = e => { e.stopPropagation(); draggingSplit = true; splitHandle.setPointerCapture(e.pointerId); };
+splitHandle.onpointermove = e => {
+  if (!draggingSplit) return;
+  const rect = out.getBoundingClientRect();
+  splitPos = Math.max(0.05, Math.min(0.95, (e.clientX - rect.left) / rect.width));
+  splitLine.style.left = (splitPos * 100) + '%';
+  dirty = true;
+};
+splitHandle.onpointerup = splitHandle.onpointercancel = () => draggingSplit = false;
+
+// --- Dosya yükleme ---
+function setMediaBtns(hasVideo, hasAny) {
+  $('play').disabled = $('play-top').disabled = !hasVideo;
+  $('rec').disabled = $('gifBtn').disabled = !hasVideo;
+  $('html').disabled = $('png').disabled = $('shareBtn').disabled = !hasAny;
+}
+$('file').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (url) URL.revokeObjectURL(url);
+  url = URL.createObjectURL(f);
+  $('save').hidden = true;
+  photo = null;
+  if (f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(f.name)) {
+    vid.pause();
+    vid.removeAttribute('src');
+    vid.load();
+    setMediaBtns(false, false);
+    setMsg('Yükleniyor: ' + f.name);
+    const image = new Image(), mine = url;
+    image.onload = () => {
+      if (mine !== url) return;
+      photo = image;
+      dirty = true;
+      setMediaBtns(false, true);
+      setMsg('Fotoğraf hazır. Sürükleyerek taşıyabilirsin.');
+    };
+    image.onerror = () => setMsg('Bu fotoğraf açılamadı. JPG veya PNG dene.');
+    image.src = url;
+    return;
+  }
+  setMediaBtns(false, false);
+  vid.muted = true;
+  vid.src = url;
+  vid.playbackRate = +$('speed').value || 1;
+  setMsg('Yükleniyor: ' + f.name);
+  vid.play().catch(() => {});
+};
+const BAD = 'Bu video codec\'i açılamadı. H.264 MP4 olarak dışa aktarıp tekrar dene.';
+vid.onloadeddata = vid.onseeked = () => dirty = true;
+vid.onloadedmetadata = () => {
+  const ok = vid.videoWidth > 0;
+  setMediaBtns(ok, ok);
+  setMsg(ok ? 'Video hazır. Sürükleyerek taşıyabilirsin.' : BAD);
+};
+vid.onerror = () => setMsg(BAD);
+
+function togglePlay() {
+  if (!vid.src) return;
+  if (vid.paused) {
+    if ($('audioReact').checked && ensureAudio()) audioCtx.resume();
+    vid.play().catch(() => {});
+    $('play-top').textContent = '⏸ Durdur';
+  } else {
+    vid.pause();
+    $('play-top').textContent = '▶ Oynat';
+  }
+}
+$('play').onclick = $('play-top').onclick = togglePlay;
+
+// --- Standart tarayıcı indirme fonksiyonu ---
+function downloadBlob(filename, blob) {
+  const a = document.createElement('a');
+  const u = URL.createObjectURL(blob);
+  a.href = u;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 2000);
+  setMsg('İndirildi: ' + filename);
+}
+$('save').onclick = () => { if (result) downloadBlob(result.filename, result.data); };
+$('png').onclick = () => out.toBlob(data => { if (data) downloadBlob('ascii-studio.png', data); }, 'image/png');
+
+// --- Tek dokunuşla paylaş (Web Share API) ---
+$('shareBtn').onclick = async () => {
+  out.toBlob(async blob => {
+    if (!blob) return;
+    const file = new File([blob], 'ascii-studio.png', {type: 'image/png'});
+    if (navigator.canShare && navigator.canShare({files: [file]})) {
+      try {
+        await navigator.share({ title: 'ASCII Video Studio', text: 'ASCII Studio ile oluşturuldu', files: [file] });
+        setMsg('Paylaşıldı!');
+      } catch (err) {
+        if (err.name !== 'AbortError') setMsg('Paylaşım iptal edildi.');
+      }
+    } else {
+      downloadBlob('ascii-studio.png', blob);
+      setMsg('Tarayıcı doğrudan paylaşımı desteklemiyor, PNG indirildi.');
+    }
+  }, 'image/png');
+};
+
+// --- Video Kaydet (MP4 / WebM) ---
+function lock(on) {
+  recording = on;
+  for (const id of ['file', 'preset', 'w', 'h', 'sound', 'play', 'play-top', 'rec', 'gifBtn', 'html', 'png', 'shareBtn']) {
+    if ($(id)) $(id).disabled = on;
+  }
+  if (!on) setMediaBtns(!photo && vid.videoWidth > 0, !!photo || vid.videoWidth > 0);
+}
+
+$('rec').onclick = async () => {
+  if (!window.MediaRecorder || !out.captureStream) {
+    setMsg('Bu tarayıcı video kaydını desteklemiyor. Chrome veya Edge dene.');
+    return;
+  }
+  lock(true);
+  $('save').hidden = true;
+  const sound = $('sound').checked;
+  if (sound && ensureAudio()) await audioCtx.resume();
+  vid.pause();
+  vid.loop = false;
+  vid.muted = !sound;
+  if (vid.currentTime > 0) await new Promise(done => { vid.addEventListener('seeked', done, {once: true}); vid.currentTime = 0; });
+  draw();
+  const stream = new MediaStream([
+    ...out.captureStream(30).getVideoTracks(),
+    ...(sound && audioDest ? audioDest.stream.getAudioTracks() : [])
+  ]);
+  const type = ['video/mp4;codecs=avc1.640033', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+    .find(t => MediaRecorder.isTypeSupported(t)) || '';
+  const chunks = [];
+  const recorder = new MediaRecorder(stream, type ? {mimeType: type, videoBitsPerSecond: 10e6} : {videoBitsPerSecond: 10e6});
+  const finish = () => { lock(false); vid.loop = true; vid.muted = true; vid.onended = null; vid.play().catch(() => {}); };
+  recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  recorder.onerror = () => { finish(); setMsg('Kayıt başarısız. Daha küçük bir tuval boyutu dene.'); };
+  recorder.onstop = () => {
+    finish();
+    const data = new Blob(chunks, {type: type || 'video/webm'});
+    if (!data.size) { setMsg('Kayıt boş çıktı.'); return; }
+    result = {filename: 'ascii-studio.' + ((type || '').includes('mp4') ? 'mp4' : 'webm'), data};
+    $('save').textContent = 'Videoyu İndir (' + (data.size / 1048576).toFixed(1) + ' MB)';
+    $('save').hidden = false;
+    downloadBlob(result.filename, result.data);
+  };
+  vid.onended = () => { if (recorder.state !== 'inactive') recorder.stop(); };
+  recorder.start();
+  vid.play();
+  setMsg('Kaydediliyor... Video bitene kadar bekle.');
+};
+
+// --- GIF çıktısı (kısa klip için WebM/PNG animasyon fallback ile hızlı kayıt) ---
+$('gifBtn').onclick = async () => {
+  if (!vid.videoWidth) return;
+  lock(true);
+  setMsg('Kısa GIF klibi hazırlanıyor (3 sn)...');
+  const tempCanvas = document.createElement('canvas');
+  const tw = 480, th = Math.round(tw * out.height / out.width);
+  tempCanvas.width = tw; tempCanvas.height = th;
+  const tctx = tempCanvas.getContext('2d');
+  const stream = tempCanvas.captureStream(12);
+  const type = ['video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  const chunks = [];
+  const rec = new MediaRecorder(stream, type ? {mimeType: type, videoBitsPerSecond: 1.5e6} : undefined);
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    lock(false);
+    const blob = new Blob(chunks, {type: type || 'video/webm'});
+    result = {filename: 'ascii-klip.webm', data: blob};
+    $('save').textContent = 'Klibi İndir (' + (blob.size / 1024).toFixed(0) + ' KB)';
+    $('save').hidden = false;
+    downloadBlob(result.filename, blob);
+    setMsg('Paylaşıma hazır hafif klip indirildi!');
+  };
+  rec.start();
+  const startT = performance.now();
+  const copyLoop = () => {
+    tctx.drawImage(out, 0, 0, tw, th);
+    if (performance.now() - startT < 3000) requestAnimationFrame(copyLoop);
+    else rec.stop();
+  };
+  vid.play().catch(() => {});
+  copyLoop();
+};
+
+// --- Etkileşimli HTML Dışa Aktarma ---
+$('html').onclick = () => {
+  out.toBlob(blob => {
+    if (!blob) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const page = `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ASCII Duvar Kağıdı</title>
+<style>html,body{margin:0;height:100%;background:${$('bg').value};display:flex;align-items:center;justify-content:center;overflow:hidden}img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .2s}</style></head>
+<body><img src="${reader.result}" alt="ASCII Art"></body></html>`;
+      const htmlBlob = new Blob([page], {type: 'text/html'});
+      result = {filename: 'ascii-duvar-kagidi.html', data: htmlBlob};
+      $('save').textContent = 'HTML İndir';
+      $('save').hidden = false;
+      downloadBlob(result.filename, htmlBlob);
+    };
+    reader.readAsDataURL(blob);
+  }, 'image/png');
+};
+
+// --- Toplu fotoğraf çevirme (Batch) ---
+$('batchFiles').onchange = async e => {
+  const files = [...e.target.files];
+  if (!files.length) return;
+  const st = $('batchStatus');
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    st.textContent = `Çevriliyor: ${i + 1} / ${files.length} (${f.name})`;
+    await new Promise(done => {
+      const img = new Image();
+      const u = URL.createObjectURL(f);
+      img.onload = () => {
+        const prev = photo;
+        photo = img;
+        draw();
+        out.toBlob(blob => {
+          if (blob) downloadBlob(`ascii-${i + 1}-${f.name.replace(/\.[^.]+$/, '')}.png`, blob);
+          photo = prev;
+          URL.revokeObjectURL(u);
+          dirty = true;
+          setTimeout(done, 250);
+        }, 'image/png');
+      };
+      img.onerror = () => { URL.revokeObjectURL(u); done(); };
+      img.src = u;
+    });
+  }
+  st.textContent = `Tamamlandı! ${files.length} fotoğraf indirildi.`;
+  e.target.value = '';
+};
+
+// --- Mobil: sürüklenebilir önizleme paneli ---
+const stage = $('stage'), grip = $('grip');
+const CLOSED = 40;
+const stops = () => [CLOSED, innerHeight * 0.44, innerHeight * 0.72];
+let level = 1, from = null;
+function snap(i) {
+  level = i;
+  stage.style.setProperty('--sheet', stops()[i] + 'px');
+  stage.classList.toggle('closed', i === 0);
+}
+grip.onpointerdown = e => {
+  from = {y: e.clientY, h: stage.offsetHeight, moved: false};
+  grip.setPointerCapture(e.pointerId);
+  stage.classList.add('dragging');
+};
+grip.onpointermove = e => {
+  if (!from) return;
+  const dy = from.y - e.clientY;
+  if (Math.abs(dy) > 6) from.moved = true;
+  const h = Math.min(stops()[2], Math.max(CLOSED, from.h + dy));
+  stage.style.setProperty('--sheet', h + 'px');
+  stage.classList.toggle('closed', h < CLOSED + 30);
+};
+grip.onpointerup = grip.onpointercancel = () => {
+  if (!from) return;
+  stage.classList.remove('dragging');
+  if (!from.moved) snap(level === 0 ? 1 : 0);
+  else {
+    const h = stage.offsetHeight, near = stops().map(s => Math.abs(s - h));
+    snap(near.indexOf(Math.min(...near)));
+  }
+  from = null;
+};
+addEventListener('resize', () => snap(level));
+$('file').addEventListener('change', () => { if (level === 0) snap(1); });
+
+// İlk kurulum
+syncUI();
+renderPresets();
+pushHistory();
+</script>
+</body>
+</html>

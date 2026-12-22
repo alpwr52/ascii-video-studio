@@ -1,0 +1,92 @@
+name: Build & Release EXE + APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release etiketi (örn: v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install dependencies
+        shell: pwsh
+        run: npm ci
+      - name: Build Tauri EXE
+        shell: pwsh
+        run: npx tauri build
+      - name: Collect EXE artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-exe
+          Get-ChildItem -Path src-tauri/target/release/bundle -Recurse -Include *.exe,*.msi |
+            Copy-Item -Destination dist-exe/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist-exe/*
+
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install dependencies & prepare Android
+        run: |
+          npm ci
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+      - name: Build Debug APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug
+      - name: Collect APK
+        run: |
+          mkdir -p dist-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/ascii-video-studio.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist-apk/*
+
+  publish-release:
+    needs: [build-exe, build-apk]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+        run: |
+          gh release create "$TAG_NAME" \
+            artifacts/windows-exe/* \
+            artifacts/android-apk/* \
+            --generate-notes \
+            --title "ASCII Video Studio $TAG_NAME"
