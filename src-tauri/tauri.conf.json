@@ -15,11 +15,11 @@
       }
     ]
   },
- "bundle": {
-  "active": true,
-  "targets": ["nsis"],
-  "icon": [
-    "icons/icon.ico"
-  ]
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
 }
-
